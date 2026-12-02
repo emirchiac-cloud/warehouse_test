@@ -100,7 +100,7 @@
 
                     <!-- Card 1: Total SKUs -->
                     <com.google.android.material.card.MaterialCardView
-                        android:layout_width="150dp"
+                        android:layout_width="160dp"
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="12dp"
                         app:cardCornerRadius="16dp"
@@ -130,7 +130,7 @@
                                 android:layout_height="wrap_content"
                                 android:text="0"
                                 android:textColor="@color/text_primary"
-                                android:textSize="28sp"
+                                android:textSize="22sp"
                                 android:textStyle="bold"
                                 android:layout_marginTop="4dp" />
                         </LinearLayout>
@@ -176,7 +176,7 @@
 
                     <!-- Card 3: Needs Restocking -->
                     <com.google.android.material.card.MaterialCardView
-                        android:layout_width="150dp"
+                        android:layout_width="160dp"
                         android:layout_height="wrap_content"
                         app:cardCornerRadius="16dp"
                         app:cardElevation="0dp"
@@ -205,7 +205,7 @@
                                 android:layout_height="wrap_content"
                                 android:text="0"
                                 android:textColor="@color/stock_low"
-                                android:textSize="28sp"
+                                android:textSize="22sp"
                                 android:textStyle="bold"
                                 android:layout_marginTop="4dp" />
                         </LinearLayout>
