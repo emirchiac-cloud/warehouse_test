@@ -1,9 +1,13 @@
 <?php
-// backend-web/export_pdf.php
-// Dynamic Valuation & Low-Stock PDF Generator
+// export_pdf.php
+// Dynamic Valuation & Low-Stock PDF Generator powered by Dompdf
 
 require_once __DIR__ . '/auth_check.php';
 require_once __DIR__ . '/php/data/ProductData.php';
+require_once __DIR__ . '/vendor/autoload.php';
+
+use Dompdf\Dompdf;
+use Dompdf\Options;
 
 $filterCategory = isset($_GET['category_id']) ? (int)$_GET['category_id'] : 0;
 $items = ProductData::getAll([
@@ -27,18 +31,18 @@ foreach ($items as $item) {
     }
 }
 
-// Function to get Base64 Data URI for image so Dompdf / Browser can embed without file URL problems
+// Encode local product thumbnails as Base64 Data URIs for reliable Dompdf embedding
 function getImageBase64($relPath) {
     $abs = __DIR__ . '/' . ltrim($relPath ?: 'uploads/products/placeholder.png', '/');
     if (file_exists($abs) && is_file($abs)) {
-        $type = pathinfo($abs, PATHINFO_EXTENSION);
+        $type = strtolower(pathinfo($abs, PATHINFO_EXTENSION));
         $data = file_get_contents($abs);
         return 'data:image/' . ($type === 'svg' ? 'svg+xml' : $type) . ';base64,' . base64_encode($data);
     }
     return '';
 }
 
-// Render HTML layout
+ob_start();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -51,8 +55,8 @@ function getImageBase64($relPath) {
             margin: 15mm;
         }
         body {
-            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-            font-size: 10pt;
+            font-family: Helvetica, Arial, sans-serif;
+            font-size: 9.5pt;
             color: #222;
             line-height: 1.4;
             margin: 0;
@@ -63,45 +67,51 @@ function getImageBase64($relPath) {
             border-bottom: 2px solid #1b263b;
             padding-bottom: 10px;
             margin-bottom: 15px;
+            border-collapse: collapse;
         }
         .system-title {
-            font-size: 16pt;
+            font-size: 15pt;
             font-weight: bold;
             color: #1b263b;
             text-transform: uppercase;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.4px;
         }
         .system-sub {
-            font-size: 10pt;
+            font-size: 9.5pt;
             color: #555;
-            font-weight: 600;
+            font-weight: bold;
         }
         .meta-text {
             font-size: 8.5pt;
             color: #666;
             text-align: right;
         }
-        .report-summary-box {
-            display: flex;
-            justify-content: space-between;
+        .summary-table {
+            width: 100%;
             background: #f8f9fa;
             border: 1px solid #dee2e6;
-            border-radius: 6px;
-            padding: 10px 15px;
+            border-collapse: collapse;
             margin-bottom: 15px;
-            font-size: 9.5pt;
         }
-        .summary-item {
+        .summary-table td {
+            width: 25%;
             text-align: center;
+            padding: 10px 8px;
+            border-right: 1px solid #dee2e6;
         }
-        .summary-item span {
+        .summary-table td:last-child {
+            border-right: none;
+        }
+        .summary-label {
             display: block;
-            font-size: 8pt;
+            font-size: 7.5pt;
             color: #666;
             text-transform: uppercase;
+            margin-bottom: 3px;
         }
-        .summary-item strong {
-            font-size: 12pt;
+        .summary-val {
+            font-size: 11.5pt;
+            font-weight: bold;
             color: #1b263b;
         }
         table.report-table {
@@ -125,82 +135,46 @@ function getImageBase64($relPath) {
             vertical-align: middle;
         }
         table.report-table tr.low-stock {
-            background-color: #ffebee !important;
+            background-color: #ffebee;
         }
         .thumb {
-            width: 32px;
-            height: 32px;
-            border-radius: 4px;
+            width: 30px;
+            height: 30px;
             border: 1px solid #ccc;
-            display: block;
         }
         .badge-danger {
             background: #d32f2f;
-            color: white;
+            color: #ffffff;
             padding: 2px 6px;
-            border-radius: 10px;
+            border-radius: 4px;
             font-size: 7pt;
             font-weight: bold;
-            display: inline-block;
         }
         .badge-ok {
             background: #2e7d32;
-            color: white;
+            color: #ffffff;
             padding: 2px 6px;
-            border-radius: 10px;
+            border-radius: 4px;
             font-size: 7pt;
             font-weight: bold;
-            display: inline-block;
         }
-        .total-footer {
+        .total-footer td {
             background: #e9ecef;
             font-weight: bold;
-            font-size: 10pt;
-        }
-        .no-print-bar {
-            background: #343a40;
-            color: #fff;
-            padding: 10px 20px;
-            margin-bottom: 20px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border-radius: 8px;
-        }
-        .btn-print {
-            background: #0d6efd;
-            color: #fff;
-            border: none;
-            padding: 8px 16px;
-            border-radius: 6px;
-            font-weight: bold;
-            cursor: pointer;
-        }
-        @media print {
-            .no-print-bar { display: none !important; }
-            body { margin: 0; }
+            font-size: 9.5pt;
         }
     </style>
 </head>
 <body>
 
-<div class="no-print-bar">
-    <div>
-        <strong>Official PDF Report View</strong> | Ready for saving or printing
-    </div>
-    <div>
-        <button class="btn-print" onclick="window.print()">Print / Save as PDF</button>
-    </div>
-</div>
-
 <table class="header-table">
     <tr>
-        <td style="width: 65%;">
+        <td style="width: 62%;">
             <div class="system-title">Centro Escolar México Junior College</div>
             <div class="system-sub">Information Technology Department — Unified Inventory Management System</div>
-            <div style="font-size: 9pt; color: #777; margin-top: 3px;">Official Valuation &amp; Stock Threshold Audit Report</div>
+            <div style="font-size: 8.5pt; color: #777; margin-top: 3px;">Official Valuation &amp; Stock Threshold Audit Report</div>
         </td>
-        <td style="width: 35%;" class="meta-text">
+        <td style="width: 38%;" class="meta-text">
             <div><strong>Generated:</strong> <?= htmlspecialchars($generationTime) ?></div>
             <div><strong>Generated By:</strong> <?= htmlspecialchars($generatedBy) ?></div>
             <div><strong>Catalog Scope:</strong> <?= $filterCategory ? 'Filtered by Category' : 'Complete Warehouse Inventory' ?></div>
@@ -208,29 +182,31 @@ function getImageBase64($relPath) {
     </tr>
 </table>
 
-<div class="report-summary-box">
-    <div class="summary-item">
-        <span>Total SKUs Listed</span>
-        <strong><?= count($items) ?></strong>
-    </div>
-    <div class="summary-item">
-        <span>Total Units in Stock</span>
-        <strong><?= number_format($totalQty) ?></strong>
-    </div>
-    <div class="summary-item">
-        <span>Low-Stock Alerts</span>
-        <strong style="color: #c62828;"><?= $lowStockCount ?> Critical Items</strong>
-    </div>
-    <div class="summary-item">
-        <span>Grand Total Inventory Valuation</span>
-        <strong style="color: #1b263b;">$<?= number_format($totalValuation, 2) ?></strong>
-    </div>
-</div>
+<table class="summary-table">
+    <tr>
+        <td>
+            <span class="summary-label">Total SKUs Listed</span>
+            <span class="summary-val"><?= count($items) ?></span>
+        </td>
+        <td>
+            <span class="summary-label">Total Units in Stock</span>
+            <span class="summary-val"><?= number_format($totalQty) ?></span>
+        </td>
+        <td>
+            <span class="summary-label">Low-Stock Alerts</span>
+            <span class="summary-val" style="color: #c62828;"><?= $lowStockCount ?> Critical Items</span>
+        </td>
+        <td>
+            <span class="summary-label">Grand Total Valuation</span>
+            <span class="summary-val">$<?= number_format($totalValuation, 2) ?></span>
+        </td>
+    </tr>
+</table>
 
 <table class="report-table">
     <thead>
         <tr>
-            <th style="width: 40px; text-align: center;">Thumb</th>
+            <th style="width: 36px; text-align: center;">Img</th>
             <th>SKU</th>
             <th>Product Name</th>
             <th>Category</th>
@@ -238,11 +214,11 @@ function getImageBase64($relPath) {
             <th style="text-align: center;">Qty</th>
             <th style="text-align: center;">Min Safe</th>
             <th style="text-align: center;">Status</th>
-            <th style="text-align: right;">Subtotal Valuation</th>
+            <th style="text-align: right;">Subtotal</th>
         </tr>
     </thead>
     <tbody>
-        <?php foreach ($items as $row): 
+        <?php foreach ($items as $row):
             $isLow = ((int)$row['quantity'] < (int)$row['min_stock_threshold']);
             $subtotal = (float)$row['unit_price'] * (int)$row['quantity'];
             $base64Img = getImageBase64($row['image_path']);
@@ -256,9 +232,7 @@ function getImageBase64($relPath) {
                     <?php endif; ?>
                 </td>
                 <td><code><?= htmlspecialchars($row['sku']) ?></code></td>
-                <td>
-                    <strong><?= htmlspecialchars($row['name']) ?></strong>
-                </td>
+                <td><strong><?= htmlspecialchars($row['name']) ?></strong></td>
                 <td><?= htmlspecialchars($row['category_name']) ?></td>
                 <td style="text-align: right;">$<?= number_format($row['unit_price'], 2) ?></td>
                 <td style="text-align: center; font-weight: bold;"><?= (int)$row['quantity'] ?></td>
@@ -276,7 +250,7 @@ function getImageBase64($relPath) {
     </tbody>
     <tfoot>
         <tr class="total-footer">
-            <td colspan="5" style="text-align: right; padding: 10px;">GRAND TOTAL VALUATION:</td>
+            <td colspan="5" style="text-align: right; padding: 8px;">GRAND TOTAL VALUATION:</td>
             <td style="text-align: center;"><?= number_format($totalQty) ?></td>
             <td colspan="2"></td>
             <td style="text-align: right; color: #1b263b;">$<?= number_format($totalValuation, 2) ?></td>
@@ -284,9 +258,23 @@ function getImageBase64($relPath) {
     </tfoot>
 </table>
 
-<div style="font-size: 8pt; color: #888; text-align: center; margin-top: 25px; border-top: 1px solid #ddd; padding-top: 8px;">
-    Centro Escolar México Junior College • Information Technology Department • Semester 3 Examination Deliverable
+<div style="font-size: 8pt; color: #888; text-align: center; margin-top: 20px; border-top: 1px solid #ddd; padding-top: 8px;">
+    Centro Escolar México Junior College &bull; Information Technology Department &bull; Semester 3 Examination Deliverable
 </div>
 
 </body>
 </html>
+<?php
+$html = ob_get_clean();
+
+$options = new Options();
+$options->set('isRemoteEnabled', true);
+$options->set('defaultFont', 'Helvetica');
+
+$dompdf = new Dompdf($options);
+$dompdf->loadHtml($html);
+$dompdf->setPaper('A4', 'portrait');
+$dompdf->render();
+
+$filename = "Inventory_Valuation_Report_" . date('Y-m-d_His') . ".pdf";
+$dompdf->stream($filename, ['Attachment' => false]);

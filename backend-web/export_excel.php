@@ -1,9 +1,16 @@
 <?php
-// backend-web/export_excel.php
-// Dynamic Excel Spreadsheet Export with Native Excel Formulas
+// export_excel.php
+// Dynamic Excel (.xlsx) Spreadsheet Export powered by PhpSpreadsheet with Native Formulas
 
 require_once __DIR__ . '/auth_check.php';
 require_once __DIR__ . '/php/data/ProductData.php';
+require_once __DIR__ . '/vendor/autoload.php';
+
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
 
 $filterCategory = isset($_GET['category_id']) ? (int)$_GET['category_id'] : 0;
 $products = ProductData::getAll([
@@ -11,221 +18,135 @@ $products = ProductData::getAll([
     'sort'        => 'name'
 ]);
 
-$filename = "Inventory_Valuation_Report_" . date('Y-m-d_His') . ".xls";
+$spreadsheet = new Spreadsheet();
+$spreadsheet->getProperties()
+    ->setCreator($currentUser['full_name'])
+    ->setTitle('Unified Inventory Valuation & Stock Threshold Audit Report')
+    ->setCompany('Centro Escolar México Junior College');
 
-// Set Headers for Excel Download
-header("Content-Type: application/vnd.ms-excel; charset=utf-8");
-header("Content-Disposition: attachment; filename=\"$filename\"");
-header("Cache-Control: max-age=0");
+$sheet = $spreadsheet->getActiveSheet();
+$sheet->setTitle('Inventory Valuation');
 
-echo "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-echo "<?mso-application progid=\"Excel.Sheet\"?>\n";
-?>
-<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
- xmlns:o="urn:schemas-microsoft-com:office:office"
- xmlns:x="urn:schemas-microsoft-com:office:excel"
- xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"
- xmlns:html="http://www.w3.org/TR/REC-html40">
- <DocumentProperties xmlns="urn:schemas-microsoft-com:office:office">
-  <Author><?= htmlspecialchars($currentUser['full_name']) ?></Author>
-  <Created><?= date('Y-m-d\TH:i:s\Z') ?></Created>
-  <Company>Centro Escolar México Junior College</Company>
- </DocumentProperties>
- <Styles>
-  <Style ss:ID="Default" ss:Name="Normal">
-   <Alignment ss:Vertical="Center"/>
-   <Borders/>
-   <Font ss:FontName="Calibri" x:Family="Swiss" ss:Size="11" ss:Color="#000000"/>
-   <Interior/>
-   <NumberFormat/>
-   <Protection/>
-  </Style>
-  <!-- Main Title Style -->
-  <Style ss:ID="ReportTitle">
-   <Font ss:FontName="Calibri" ss:Size="16" ss:Bold="1" ss:Color="#1B263B"/>
-   <Alignment ss:Horizontal="Left" ss:Vertical="Center"/>
-  </Style>
-  <!-- Subtitle Style -->
-  <Style ss:ID="ReportSubtitle">
-   <Font ss:FontName="Calibri" ss:Size="11" ss:Italic="1" ss:Color="#495057"/>
-   <Alignment ss:Horizontal="Left" ss:Vertical="Center"/>
-  </Style>
-  <!-- Table Header: Styled bold header row with background fill -->
-  <Style ss:ID="HeaderRow">
-   <Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1" ss:Color="#FFFFFF"/>
-   <Interior ss:Color="#1B263B" ss:Pattern="Solid"/>
-   <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
-   <Borders>
-    <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="2" ss:Color="#0D1B2A"/>
-    <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#0D1B2A"/>
-    <Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#0D1B2A"/>
-    <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#0D1B2A"/>
-   </Borders>
-  </Style>
-  <!-- Normal Data Cells -->
-  <Style ss:ID="CellText">
-   <Borders>
-    <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E0E0E0"/>
-    <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E0E0E0"/>
-    <Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E0E0E0"/>
-    <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E0E0E0"/>
-   </Borders>
-  </Style>
-  <Style ss:ID="CellCenter">
-   <Alignment ss:Horizontal="Center"/>
-   <Borders>
-    <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E0E0E0"/>
-    <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E0E0E0"/>
-    <Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E0E0E0"/>
-    <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E0E0E0"/>
-   </Borders>
-  </Style>
-  <!-- Currency Format $#,##0.00 -->
-  <Style ss:ID="CellCurrency">
-   <NumberFormat ss:Format="&quot;$&quot;#,##0.00"/>
-   <Alignment ss:Horizontal="Right"/>
-   <Borders>
-    <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E0E0E0"/>
-    <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E0E0E0"/>
-    <Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E0E0E0"/>
-    <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E0E0E0"/>
-   </Borders>
-  </Style>
-  <!-- Status Styles -->
-  <Style ss:ID="StatusOk">
-   <Alignment ss:Horizontal="Center"/>
-   <Font ss:Bold="1" ss:Color="#2E7D32"/>
-   <Borders>
-    <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E0E0E0"/>
-    <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E0E0E0"/>
-    <Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E0E0E0"/>
-    <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E0E0E0"/>
-   </Borders>
-  </Style>
-  <Style ss:ID="StatusLowStock">
-   <Alignment ss:Horizontal="Center"/>
-   <Font ss:Bold="1" ss:Color="#C62828"/>
-   <Interior ss:Color="#FFEBEE" ss:Pattern="Solid"/>
-   <Borders>
-    <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E0E0E0"/>
-    <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E0E0E0"/>
-    <Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E0E0E0"/>
-    <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E0E0E0"/>
-   </Borders>
-  </Style>
-  <!-- Grand Total Footer -->
-  <Style ss:ID="TotalFooter">
-   <Font ss:Bold="1" ss:Color="#000000"/>
-   <Interior ss:Color="#E9ECEF" ss:Pattern="Solid"/>
-   <Alignment ss:Horizontal="Right" ss:Vertical="Center"/>
-   <Borders>
-    <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="2" ss:Color="#000000"/>
-    <Border ss:Position="Bottom" ss:LineStyle="Double" ss:Weight="3" ss:Color="#000000"/>
-   </Borders>
-  </Style>
-  <Style ss:ID="TotalFooterCenter">
-   <Font ss:Bold="1" ss:Color="#000000"/>
-   <Interior ss:Color="#E9ECEF" ss:Pattern="Solid"/>
-   <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
-   <Borders>
-    <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="2" ss:Color="#000000"/>
-    <Border ss:Position="Bottom" ss:LineStyle="Double" ss:Weight="3" ss:Color="#000000"/>
-   </Borders>
-  </Style>
-  <Style ss:ID="TotalFooterCurrency">
-   <Font ss:Bold="1" ss:Color="#1B263B"/>
-   <Interior ss:Color="#E9ECEF" ss:Pattern="Solid"/>
-   <NumberFormat ss:Format="&quot;$&quot;#,##0.00"/>
-   <Alignment ss:Horizontal="Right" ss:Vertical="Center"/>
-   <Borders>
-    <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="2" ss:Color="#000000"/>
-    <Border ss:Position="Bottom" ss:LineStyle="Double" ss:Weight="3" ss:Color="#000000"/>
-   </Borders>
-  </Style>
- </Styles>
+// Title & Metadata Header Rows
+$sheet->mergeCells('A1:H1');
+$sheet->setCellValue('A1', 'Centro Escolar México Junior College - IT Department');
+$sheet->getStyle('A1')->applyFromArray([
+    'font' => ['name' => 'Calibri', 'size' => 16, 'bold' => true, 'color' => ['rgb' => '1B263B']],
+    'alignment' => ['vertical' => Alignment::VERTICAL_CENTER]
+]);
+$sheet->getRowDimension(1)->setRowHeight(26);
 
- <Worksheet ss:Name="Inventory Valuation">
-  <Table ss:ExpandedColumnCount="8" x:FullColumns="1" x:FullRows="1" ss:DefaultRowHeight="20">
-   <Column ss:Width="90"/>   <!-- SKU -->
-   <Column ss:Width="230"/>  <!-- Product Name -->
-   <Column ss:Width="130"/>  <!-- Category -->
-   <Column ss:Width="90"/>   <!-- Unit Price -->
-   <Column ss:Width="70"/>   <!-- Quantity -->
-   <Column ss:Width="90"/>   <!-- Min Threshold -->
-   <Column ss:Width="100"/>  <!-- Status -->
-   <Column ss:Width="110"/>  <!-- Total Value -->
+$sheet->mergeCells('A2:H2');
+$sheet->setCellValue('A2', 'Unified Inventory Valuation & Stock Threshold Audit Report');
+$sheet->getStyle('A2')->applyFromArray([
+    'font' => ['name' => 'Calibri', 'size' => 11, 'italic' => true, 'color' => ['rgb' => '495057']]
+]);
+$sheet->getRowDimension(2)->setRowHeight(20);
 
-   <!-- Document Header Titles -->
-   <Row ss:Height="26">
-    <Cell ss:MergeAcross="7" ss:StyleID="ReportTitle"><Data ss:Type="String">Centro Escolar México Junior College - IT Department</Data></Cell>
-   </Row>
-   <Row ss:Height="20">
-    <Cell ss:MergeAcross="7" ss:StyleID="ReportSubtitle"><Data ss:Type="String">Unified Inventory Valuation &amp; Stock Threshold Audit Report</Data></Cell>
-   </Row>
-   <Row ss:Height="18">
-    <Cell ss:MergeAcross="7" ss:StyleID="ReportSubtitle"><Data ss:Type="String">Generated: <?= date('Y-m-d H:i:s') ?> by <?= htmlspecialchars($currentUser['full_name']) ?></Data></Cell>
-   </Row>
-   <Row ss:Height="10"></Row>
+$sheet->mergeCells('A3:H3');
+$sheet->setCellValue('A3', 'Generated: ' . date('Y-m-d H:i:s') . ' by ' . $currentUser['full_name']);
+$sheet->getStyle('A3')->applyFromArray([
+    'font' => ['name' => 'Calibri', 'size' => 10, 'italic' => true, 'color' => ['rgb' => '6C757D']]
+]);
+$sheet->getRowDimension(3)->setRowHeight(18);
 
-   <!-- Table Header Row (Row 5) -->
-   <Row ss:Height="24">
-    <Cell ss:StyleID="HeaderRow"><Data ss:Type="String">SKU</Data></Cell>
-    <Cell ss:StyleID="HeaderRow"><Data ss:Type="String">Product Name</Data></Cell>
-    <Cell ss:StyleID="HeaderRow"><Data ss:Type="String">Category</Data></Cell>
-    <Cell ss:StyleID="HeaderRow"><Data ss:Type="String">Unit Price</Data></Cell>
-    <Cell ss:StyleID="HeaderRow"><Data ss:Type="String">Quantity</Data></Cell>
-    <Cell ss:StyleID="HeaderRow"><Data ss:Type="String">Min Threshold</Data></Cell>
-    <Cell ss:StyleID="HeaderRow"><Data ss:Type="String">Status</Data></Cell>
-    <Cell ss:StyleID="HeaderRow"><Data ss:Type="String">Total Value</Data></Cell>
-   </Row>
+// Table Header Row (Row 5)
+$headers = ['SKU', 'Product Name', 'Category', 'Unit Price', 'Quantity', 'Min Threshold', 'Status', 'Total Value'];
+$sheet->fromArray($headers, null, 'A5');
+$sheet->getStyle('A5:H5')->applyFromArray([
+    'font' => ['name' => 'Calibri', 'size' => 11, 'bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+    'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '1B263B']],
+    'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+    'borders' => [
+        'top' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => '0D1B2A']],
+        'bottom' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => '0D1B2A']]
+    ]
+]);
+$sheet->getRowDimension(5)->setRowHeight(24);
 
-   <!-- Product Data Rows (Starting at row 6) -->
-   <?php 
-   $startRow = 6;
-   $currentRow = $startRow;
-   foreach ($products as $p): 
-       $isLow = ((int)$p['quantity'] < (int)$p['min_stock_threshold']);
-       $status = $isLow ? 'LOW STOCK' : 'OK';
-       $statusStyle = $isLow ? 'StatusLowStock' : 'StatusOk';
-   ?>
-   <Row ss:Height="22">
-    <Cell ss:StyleID="CellCenter"><Data ss:Type="String"><?= htmlspecialchars($p['sku']) ?></Data></Cell>
-    <Cell ss:StyleID="CellText"><Data ss:Type="String"><?= htmlspecialchars($p['name']) ?></Data></Cell>
-    <Cell ss:StyleID="CellText"><Data ss:Type="String"><?= htmlspecialchars($p['category_name']) ?></Data></Cell>
-    <Cell ss:StyleID="CellCurrency"><Data ss:Type="Number"><?= (float)$p['unit_price'] ?></Data></Cell>
-    <Cell ss:StyleID="CellCenter"><Data ss:Type="Number"><?= (int)$p['quantity'] ?></Data></Cell>
-    <Cell ss:StyleID="CellCenter"><Data ss:Type="Number"><?= (int)$p['min_stock_threshold'] ?></Data></Cell>
-    <Cell ss:StyleID="<?= $statusStyle ?>"><Data ss:Type="String"><?= $status ?></Data></Cell>
-    <!-- Native Excel formula: Unit Price (Col D) * Quantity (Col E) -->
-    <Cell ss:StyleID="CellCurrency" ss:Formula="=RC[-4]*RC[-3]"><Data ss:Type="Number"><?= (float)$p['unit_price'] * (int)$p['quantity'] ?></Data></Cell>
-   </Row>
-   <?php 
-       $currentRow++;
-   endforeach; 
-   $lastDataRow = $currentRow - 1;
-   ?>
+// Product Data Rows (Starting at Row 6)
+$startRow = 6;
+$currentRow = $startRow;
 
-   <!-- Grand Total Footer Row with Native SUM Formulas -->
-   <Row ss:Height="24">
-    <Cell ss:MergeAcross="3" ss:StyleID="TotalFooter"><Data ss:Type="String">GRAND TOTALS:</Data></Cell>
-    <!-- Total Quantity =SUM(E6:E...) -->
-    <Cell ss:StyleID="TotalFooterCenter" ss:Formula="=SUM(R<?= $startRow ?>C:R<?= $lastDataRow ?>C)"><Data ss:Type="Number">0</Data></Cell>
-    <Cell ss:MergeAcross="1" ss:StyleID="TotalFooter"><Data ss:Type="String"></Data></Cell>
-    <!-- Grand Total Valuation =SUM(H6:H...) -->
-    <Cell ss:StyleID="TotalFooterCurrency" ss:Formula="=SUM(R<?= $startRow ?>C:R<?= $lastDataRow ?>C)"><Data ss:Type="Number">0</Data></Cell>
-   </Row>
+foreach ($products as $p) {
+    $isLow = ((int)$p['quantity'] < (int)$p['min_stock_threshold']);
+    $status = $isLow ? 'LOW STOCK' : 'OK';
 
-  </Table>
-  <WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel">
-   <Selected/>
-   <Panes>
-    <Pane>
-     <Number>3</Number>
-     <ActiveRow>5</ActiveRow>
-    </Pane>
-   </Panes>
-   <ProtectObjects>False</ProtectObjects>
-   <ProtectScenarios>False</ProtectScenarios>
-  </WorksheetOptions>
- </Worksheet>
-</Workbook>
+    $sheet->setCellValue("A{$currentRow}", $p['sku']);
+    $sheet->setCellValue("B{$currentRow}", $p['name']);
+    $sheet->setCellValue("C{$currentRow}", $p['category_name']);
+    $sheet->setCellValue("D{$currentRow}", (float)$p['unit_price']);
+    $sheet->setCellValue("E{$currentRow}", (int)$p['quantity']);
+    $sheet->setCellValue("F{$currentRow}", (int)$p['min_stock_threshold']);
+    $sheet->setCellValue("G{$currentRow}", $status);
+    $sheet->setCellValue("H{$currentRow}", "=D{$currentRow}*E{$currentRow}");
+
+    $sheet->getStyle("A{$currentRow}:H{$currentRow}")->applyFromArray([
+        'font' => ['name' => 'Calibri', 'size' => 11],
+        'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
+        'borders' => [
+            'allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'DEE2E6']]
+        ]
+    ]);
+
+    $sheet->getStyle("A{$currentRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+    $sheet->getStyle("E{$currentRow}:F{$currentRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+    $sheet->getStyle("D{$currentRow}")->getNumberFormat()->setFormatCode('$#,##0.00');
+    $sheet->getStyle("H{$currentRow}")->getNumberFormat()->setFormatCode('$#,##0.00');
+
+    if ($isLow) {
+        $sheet->getStyle("G{$currentRow}")->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'C62828']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'FFEBEE']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER]
+        ]);
+    } else {
+        $sheet->getStyle("G{$currentRow}")->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => '2E7D32']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'E8F5E9']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER]
+        ]);
+    }
+
+    $sheet->getRowDimension($currentRow)->setRowHeight(21);
+    $currentRow++;
+}
+
+$lastDataRow = max($startRow, $currentRow - 1);
+$footerRow = $currentRow;
+
+// Grand Total Footer Row with Native SUM Formulas
+$sheet->mergeCells("A{$footerRow}:D{$footerRow}");
+$sheet->setCellValue("A{$footerRow}", 'GRAND TOTALS:');
+$sheet->setCellValue("E{$footerRow}", count($products) > 0 ? "=SUM(E{$startRow}:E{$lastDataRow})" : 0);
+$sheet->mergeCells("F{$footerRow}:G{$footerRow}");
+$sheet->setCellValue("H{$footerRow}", count($products) > 0 ? "=SUM(H{$startRow}:H{$lastDataRow})" : 0);
+
+$sheet->getStyle("A{$footerRow}:H{$footerRow}")->applyFromArray([
+    'font' => ['name' => 'Calibri', 'size' => 11, 'bold' => true, 'color' => ['rgb' => '1B263B']],
+    'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'E9ECEF']],
+    'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
+    'borders' => [
+        'top' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => '1B263B']],
+        'bottom' => ['borderStyle' => Border::BORDER_DOUBLE, 'color' => ['rgb' => '1B263B']]
+    ]
+]);
+$sheet->getStyle("A{$footerRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+$sheet->getStyle("E{$footerRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+$sheet->getStyle("H{$footerRow}")->getNumberFormat()->setFormatCode('$#,##0.00');
+$sheet->getRowDimension($footerRow)->setRowHeight(24);
+
+// Auto-size columns
+foreach (range('A', 'H') as $col) {
+    $sheet->getColumnDimension($col)->setAutoSize(true);
+}
+
+$filename = "Inventory_Valuation_Report_" . date('Y-m-d_His') . ".xlsx";
+
+header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+header("Content-Disposition: attachment; filename=\"{$filename}\"");
+header('Cache-Control: max-age=0');
+
+$writer = new Xlsx($spreadsheet);
+$writer->save('php://output');
+exit;

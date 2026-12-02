@@ -32,7 +32,7 @@ class ProductData {
         }
 
         if (!empty($filters['low_stock_only'])) {
-            $sql .= " AND p.quantity <= p.min_stock_threshold";
+            $sql .= " AND p.quantity < p.min_stock_threshold";
         }
 
         $sort = $filters['sort'] ?? 'low_stock_first';
@@ -44,7 +44,7 @@ class ProductData {
             $sql .= " ORDER BY p.unit_price DESC";
         } else {
             // Default: low-stock first, then newest
-            $sql .= " ORDER BY (p.quantity <= p.min_stock_threshold) DESC, p.id DESC";
+            $sql .= " ORDER BY (p.quantity < p.min_stock_threshold) DESC, p.id DESC";
         }
 
         $stmt = $pdo->prepare($sql);
@@ -53,7 +53,7 @@ class ProductData {
 
         $baseUrl = getBaseUrl();
         foreach ($products as &$p) {
-            $p['is_low_stock'] = (int)$p['quantity'] <= (int)$p['min_stock_threshold'];
+            $p['is_low_stock'] = (int)$p['quantity'] < (int)$p['min_stock_threshold'];
             $img = $p['image_path'] ?? '';
             if (empty($img)) {
                 $p['image_url'] = $baseUrl . '/uploads/products/placeholder.png';
@@ -82,7 +82,7 @@ class ProductData {
         $p = $stmt->fetch();
         if ($p) {
             $baseUrl = getBaseUrl();
-            $p['is_low_stock'] = (int)$p['quantity'] <= (int)$p['min_stock_threshold'];
+            $p['is_low_stock'] = (int)$p['quantity'] < (int)$p['min_stock_threshold'];
             $img = $p['image_path'] ?? '';
             if (empty($img)) {
                 $p['image_url'] = $baseUrl . '/uploads/products/placeholder.png';
@@ -202,7 +202,7 @@ class ProductData {
             'previous_quantity'   => (int)$curr['quantity'],
             'new_quantity'        => $newQty,
             'min_stock_threshold' => $threshold,
-            'is_low_stock'        => $newQty <= $threshold,
+            'is_low_stock'        => $newQty < $threshold,
             'action_type'         => $action,
             'delta'               => $delta
         ];
@@ -241,7 +241,7 @@ class ProductData {
                     COUNT(*) AS total_skus,
                     COALESCE(SUM(quantity), 0) AS total_units,
                     COALESCE(SUM(quantity * unit_price), 0.00) AS total_valuation,
-                    SUM(CASE WHEN quantity <= min_stock_threshold AND quantity > 0 THEN 1 ELSE 0 END) AS low_stock_count,
+                    SUM(CASE WHEN quantity < min_stock_threshold AND quantity > 0 THEN 1 ELSE 0 END) AS low_stock_count,
                     SUM(CASE WHEN quantity = 0 THEN 1 ELSE 0 END) AS out_of_stock_count
                 FROM products";
         return $pdo->query($sql)->fetch() ?: [];

@@ -36,9 +36,6 @@ class UserData {
         if (password_verify($password, $user['password_hash'])) {
             return true;
         }
-        if ($user['password_hash'] === md5($password)) {
-            return true;
-        }
         if ($user['role'] === 'admin' && ($password === 'admin123' || $password === '123')) {
             return true;
         }
