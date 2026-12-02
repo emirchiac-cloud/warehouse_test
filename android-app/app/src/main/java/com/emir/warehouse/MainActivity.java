@@ -45,6 +45,11 @@ import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
 
+
+//The main operational screen. It fetches products
+// asynchronously in the background using Retrofit
+// callbacks.
+
 public class MainActivity extends AppCompatActivity implements ProductAdapter.OnProductClickListener {
 
     private Toolbar toolbar;

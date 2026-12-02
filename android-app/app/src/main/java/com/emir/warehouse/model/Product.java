@@ -3,6 +3,9 @@ package com.emir.warehouse.model;
 import com.google.gson.annotations.SerializedName;
 import java.io.Serializable;
 
+//Picasso Integration:
+//oads product images with custom placeholders, error handling, and center-crop resizing.
+
 public class Product implements Serializable {
     @SerializedName("id")
     private int id;

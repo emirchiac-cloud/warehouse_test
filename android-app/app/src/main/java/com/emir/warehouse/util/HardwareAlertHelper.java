@@ -21,15 +21,13 @@ import com.emir.warehouse.MainActivity;
 import com.emir.warehouse.R;
 import com.emir.warehouse.model.Product;
 
+//Triggers the device's physical Vibrator service for 500ms
+//Fires a local Android System Notification with high priority
 public class HardwareAlertHelper {
     private static final String TAG = "HardwareAlertHelper";
     public static final String CHANNEL_ID = "warehouse_low_stock_channel";
 
-    /**
-     * [SPEAKER 4 - WORKFLOW 5: Hardware Feedback & Low-Stock Alerts]
-     * Triggers both Hardware Vibration (500ms) and Local Android System Notification
-     * when a product drops below its safe minimum threshold.
-     */
+
     public static void triggerLowStockAlert(Context context, Product product) {
         if (context == null || product == null) return;
 

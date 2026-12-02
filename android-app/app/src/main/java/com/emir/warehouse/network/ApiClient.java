@@ -11,6 +11,13 @@ import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
 
 public class ApiClient {
+
+    //This file sets up Retrofit and defines the server's
+    // web address (Base URL), such as
+    // http://10.0.2.2/warehouse/.
+    // It also configures OkHttp for logging network
+    // traffic and handling timeouts.
+
     // 10.0.2.2 points to localhost from Android Emulator.
     // Can also be dynamically configured via SessionManager.
     public static final String DEFAULT_BASE_URL = "http://10.0.2.2/warehouse/";
@@ -25,6 +32,10 @@ public class ApiClient {
         }
         if (!baseUrl.endsWith("/")) {
             baseUrl += "/";
+        }
+        // Validate: base URL must end with a directory path, not a .php file
+        if (baseUrl.matches(".*\\.php.*/$")) {
+            baseUrl = DEFAULT_BASE_URL;
         }
 
         HttpLoggingInterceptor logging = new HttpLoggingInterceptor();

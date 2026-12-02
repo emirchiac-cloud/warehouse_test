@@ -5,6 +5,10 @@ import android.content.SharedPreferences;
 import com.emir.warehouse.model.User;
 import com.emir.warehouse.network.ApiClient;
 
+
+//to manage user sessions securely on the device.
+// It caches the logged-in user's ID, full name, email,
+// and role, enabling Auto-Login functionality.
 public class SessionManager {
     private static final String PREF_NAME = "warehouse_session";
     private static final String KEY_IS_LOGGED_IN = "is_logged_in";

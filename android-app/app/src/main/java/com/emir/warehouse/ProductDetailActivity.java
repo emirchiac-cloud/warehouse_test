@@ -30,6 +30,11 @@ import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
 
+//Allows workers to inspect product details,
+// execute quick +1/-1 stock adjustments,
+// update full product specifications
+
+
 public class ProductDetailActivity extends AppCompatActivity {
 
     private ImageView imgDetail;

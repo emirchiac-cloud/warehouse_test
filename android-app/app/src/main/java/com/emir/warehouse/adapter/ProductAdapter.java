@@ -25,6 +25,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+//powerhouse of the product list
+//Acts as the bridge that takes your list of products and
+// populates them into rows on the screen (RecyclerView).
+
 public class ProductAdapter extends RecyclerView.Adapter<ProductAdapter.ProductViewHolder> {
 
     public interface OnProductClickListener {

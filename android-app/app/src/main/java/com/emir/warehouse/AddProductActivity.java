@@ -49,11 +49,11 @@ import retrofit2.Callback;
 import retrofit2.Response;
 
 /**
- * [SPEAKER 4 - WORKFLOW 3: New Inventory Registration with Camera/Gallery Photo Capture]
  * Handles product creation form with camera/gallery image picker and multipart Retrofit upload.
  */
 public class AddProductActivity extends AppCompatActivity {
 
+    // UI View References
     private ImageView imgPreview;
     private MaterialButton btnCaptureCamera;
     private MaterialButton btnPickGallery;
@@ -69,23 +69,24 @@ public class AddProductActivity extends AppCompatActivity {
     private MaterialButton btnSubmit;
     private ProgressBar uploadProgress;
 
+    // Local Variables
     private Uri currentPhotoUri = null;
     private File selectedImageFile = null;
     private List<Category> categoriesList = new ArrayList<>();
     private SessionManager sessionManager;
 
-    // Camera Launcher
+    // Camera Result Launcher: Handles the photo returned after snapping a picture with the camera
     private final ActivityResultLauncher<Uri> cameraLauncher =
             registerForActivityResult(new ActivityResultContracts.TakePicture(), success -> {
                 if (success && currentPhotoUri != null) {
                     imgPreview.setImageURI(currentPhotoUri);
                     tvImageStatus.setText("Photo captured via camera");
-                    // Convert Uri to local file for multipart upload
+                    // Convert photo URI to a local file for server upload
                     selectedImageFile = getFileFromUri(currentPhotoUri);
                 }
             });
 
-    // Gallery Launcher
+    // Gallery Result Launcher: Handles the image chosen when selecting a photo from the gallery
     private final ActivityResultLauncher<String> galleryLauncher =
             registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
                 if (uri != null) {
@@ -96,6 +97,7 @@ public class AddProductActivity extends AppCompatActivity {
                 }
             });
 
+    // onCreate: Initializes the screen, binds UI views, sets up button click listeners, and loads categories
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -108,7 +110,7 @@ public class AddProductActivity extends AppCompatActivity {
 
         sessionManager = new SessionManager(this);
 
-        // Bind Views
+        // Bind layout views to Java variables
         imgPreview = findViewById(R.id.imgPreview);
         btnCaptureCamera = findViewById(R.id.btnCaptureCamera);
         btnPickGallery = findViewById(R.id.btnPickGallery);
@@ -125,14 +127,17 @@ public class AddProductActivity extends AppCompatActivity {
         MaterialButton btnBack = findViewById(R.id.btnBack);
         uploadProgress = findViewById(R.id.uploadProgress);
 
+        // Action Listeners
         btnCaptureCamera.setOnClickListener(v -> dispatchTakePictureIntent());
         btnPickGallery.setOnClickListener(v -> galleryLauncher.launch("image/*"));
         btnSubmit.setOnClickListener(v -> submitNewProduct());
         btnBack.setOnClickListener(v -> finish());
 
+        // Load categories from API for the dropdown spinner
         loadCategories();
     }
 
+    // loadCategories: Fetches category list from PHP backend and populates the category dropdown spinner
     private void loadCategories() {
         ApiService apiService = ApiClient.getService(this);
         apiService.getCategories().enqueue(new Callback<List<Category>>() {
@@ -157,6 +162,7 @@ public class AddProductActivity extends AppCompatActivity {
         });
     }
 
+    // dispatchTakePictureIntent: Checks camera permission, creates a temp photo file, and opens camera app
     private void dispatchTakePictureIntent() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.CAMERA}, 102);
@@ -173,6 +179,7 @@ public class AddProductActivity extends AppCompatActivity {
         }
     }
 
+    // getFileFromUri: Converts image URI to a physical File on disk and compresses it to stay under 5MB limit
     private File getFileFromUri(Uri uri) {
         try {
             InputStream inputStream = getContentResolver().openInputStream(uri);
@@ -181,7 +188,7 @@ public class AddProductActivity extends AppCompatActivity {
             File tempFile = new File(getCacheDir(), "upload_" + System.currentTimeMillis() + ".jpg");
             FileOutputStream outputStream = new FileOutputStream(tempFile);
 
-            // Compress image to ensure under 5MB limit
+            // Compress image to JPEG at 85% quality to optimize network transfer
             Bitmap bitmap = BitmapFactory.decodeStream(inputStream);
             bitmap.compress(Bitmap.CompressFormat.JPEG, 85, outputStream);
 
@@ -194,6 +201,7 @@ public class AddProductActivity extends AppCompatActivity {
         }
     }
 
+    // submitNewProduct: Validates form inputs, packages product details & image into multipart request, and POSTs to server
     private void submitNewProduct() {
         String name = etName.getText().toString().trim();
         String sku = etSku.getText().toString().trim();
@@ -202,6 +210,7 @@ public class AddProductActivity extends AppCompatActivity {
         String minStr = etMinThreshold.getText().toString().trim();
         String desc = etDescription.getText().toString().trim();
 
+        // Form Validation: Ensure all required fields are filled out
         if (name.isEmpty() || sku.isEmpty() || priceStr.isEmpty() || qtyStr.isEmpty() || minStr.isEmpty()) {
             Toast.makeText(this, "Please fill in all required fields (*)", Toast.LENGTH_SHORT).show();
             return;
@@ -217,7 +226,7 @@ public class AddProductActivity extends AppCompatActivity {
         uploadProgress.setVisibility(View.VISIBLE);
         btnSubmit.setEnabled(false);
 
-        // Build Text RequestBody fields
+        // Build Text RequestBody key-value parameters
         Map<String, RequestBody> fields = new HashMap<>();
         MediaType textPlain = MediaType.parse("text/plain");
 
@@ -234,6 +243,7 @@ public class AddProductActivity extends AppCompatActivity {
         ApiService apiService = ApiClient.getService(this);
         Call<ApiResponse> call;
 
+        // Send multipart request with image file if attached, otherwise send without image
         if (selectedImageFile != null && selectedImageFile.exists()) {
             RequestBody requestFile = RequestBody.create(MediaType.parse("image/jpeg"), selectedImageFile);
             MultipartBody.Part imagePart = MultipartBody.Part.createFormData("image", selectedImageFile.getName(), requestFile);
@@ -242,6 +252,7 @@ public class AddProductActivity extends AppCompatActivity {
             call = apiService.createProductNoImage(fields);
         }
 
+        // Asynchronous API call execution
         call.enqueue(new Callback<ApiResponse>() {
             @Override
             public void onResponse(Call<ApiResponse> call, Response<ApiResponse> response) {
@@ -253,10 +264,9 @@ public class AddProductActivity extends AppCompatActivity {
                     setResult(RESULT_OK);
                     finish();
                 } else {
-                    String err = "Upload failed: " + response.code();
-                    if (response.body() != null && response.body().getMessage() != null) {
-                        err = response.body().getMessage();
-                    }
+                    String err = (response.body() != null && response.body().getMessage() != null)
+                            ? response.body().getMessage()
+                            : "Upload failed: " + response.code();
                     Toast.makeText(AddProductActivity.this, err, Toast.LENGTH_LONG).show();
                 }
             }
@@ -270,6 +280,7 @@ public class AddProductActivity extends AppCompatActivity {
         });
     }
 
+    // onSupportNavigateUp: Handles clicking top action bar back arrow button
     @Override
     public boolean onSupportNavigateUp() {
         finish();
